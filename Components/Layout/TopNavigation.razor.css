@@ -1,0 +1,157 @@
+.site-navbar {
+    position: sticky;
+    top: 0;
+    z-index: 20;
+    display: flex;
+    min-height: 4.25rem;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1.5rem;
+    padding: 0.75rem clamp(1rem, 3vw, 2.5rem);
+    border-bottom: 1px solid #e8ece8;
+    background: rgba(255, 255, 255, 0.97);
+    box-shadow: 0 0.2rem 0.8rem rgba(25, 45, 32, 0.06);
+}
+
+.site-brand {
+    display: inline-flex;
+    flex: 0 0 auto;
+    align-items: center;
+    gap: 0.55rem;
+    color: #24352a;
+    font-size: 1.2rem;
+    font-weight: 750;
+    text-decoration: none;
+}
+
+.site-brand img {
+    width: 2rem;
+    height: 2rem;
+    object-fit: contain;
+}
+
+.site-links,
+.site-actions {
+    display: flex;
+    align-items: center;
+    gap: clamp(0.65rem, 1.8vw, 1.5rem);
+}
+
+.site-links a,
+.site-actions a,
+.account-button {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    color: #49564d;
+    font-size: 0.94rem;
+    font-weight: 600;
+    text-decoration: none;
+    white-space: nowrap;
+}
+
+.site-links a:hover,
+.site-actions a:hover,
+.account-button:hover,
+.site-links a.active {
+    color: #198754;
+}
+
+.site-actions {
+    flex: 0 0 auto;
+}
+
+.cart-link {
+    position: relative;
+}
+
+.cart-link i,
+.account-link i,
+.account-button i {
+    font-size: 1.15rem;
+}
+
+.cart-badge {
+    display: inline-flex;
+    min-width: 1.25rem;
+    height: 1.25rem;
+    align-items: center;
+    justify-content: center;
+    padding: 0 0.25rem;
+    border-radius: 999px;
+    background: #198754;
+    color: #fff;
+    font-size: 0.72rem;
+    line-height: 1;
+}
+
+.logout-form {
+    margin: 0;
+}
+
+.account-button {
+    padding: 0;
+    border: 0;
+    background: transparent;
+}
+
+.site-actions .register-link {
+    padding: 0.5rem 0.8rem;
+    border: 1px solid #198754;
+    border-radius: 0.4rem;
+    color: #198754;
+}
+
+.site-actions .register-link:hover {
+    background: #198754;
+    color: #fff;
+}
+
+@media (max-width: 850px) {
+    .site-navbar {
+        flex-wrap: wrap;
+        gap: 0.6rem 1rem;
+    }
+
+    .site-brand {
+        margin-right: auto;
+    }
+
+    .site-links {
+        order: 3;
+        width: 100%;
+        justify-content: center;
+        padding-top: 0.4rem;
+        border-top: 1px solid #edf0ed;
+    }
+
+    .site-actions {
+        gap: 0.85rem;
+    }
+}
+
+@media (max-width: 520px) {
+    .site-navbar {
+        padding: 0.65rem 0.85rem;
+    }
+
+    .site-links {
+        justify-content: space-between;
+        gap: 0.5rem;
+    }
+
+    .site-links a,
+    .site-actions a,
+    .account-button {
+        font-size: 0.82rem;
+    }
+
+    .site-actions {
+        gap: 0.6rem;
+    }
+
+    .site-actions .account-link span,
+    .logout-form span {
+        display: none;
+    }
+}

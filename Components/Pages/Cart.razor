@@ -1,0 +1,74 @@
+@page "/cart"
+@implements IDisposable
+@inject ShoppingCartService ShoppingCart
+
+<PageTitle>Mon panier</PageTitle>
+
+<div class="cart-page">
+    <div class="cart-heading">
+        <div>
+            <p class="cart-eyebrow">Votre sélection</p>
+            <h1>Mon panier</h1>
+        </div>
+        <span class="text-secondary">@ShoppingCart.ItemCount article(s)</span>
+    </div>
+
+    @if (ShoppingCart.Items.Count == 0)
+    {
+        <div class="cart-empty">
+            <i class="bi bi-basket3" aria-hidden="true"></i>
+            <h2>Votre panier est vide</h2>
+            <p>Parcourez notre menu et ajoutez vos plats préférés.</p>
+            <a class="btn btn-success" href="/">Découvrir le menu</a>
+        </div>
+    }
+    else
+    {
+        <div class="cart-layout">
+            <div class="cart-items">
+                @foreach (var item in ShoppingCart.Items)
+                {
+                    <article class="cart-item" @key="item.ProductId">
+                        <img src="@(string.IsNullOrWhiteSpace(item.ImageUrl) ? "/images/default.png" : item.ImageUrl)" alt="@item.Name" />
+                        <div class="cart-item-info">
+                            <h2><a href="/product/details/@item.ProductId">@item.Name</a></h2>
+                            <span>@item.UnitPrice.ToString("C") l'unité</span>
+                        </div>
+                        <div class="cart-quantity" aria-label="Quantité de @item.Name">
+                            <button type="button" class="btn btn-outline-secondary" aria-label="Retirer une unité" @onclick="() => ShoppingCart.SetQuantity(item.ProductId, item.Quantity - 1)">−</button>
+                            <span>@item.Quantity</span>
+                            <button type="button" class="btn btn-outline-secondary" aria-label="Ajouter une unité" @onclick="() => ShoppingCart.SetQuantity(item.ProductId, item.Quantity + 1)">+</button>
+                        </div>
+                        <strong class="cart-line-total">@item.LineTotal.ToString("C")</strong>
+                        <button type="button" class="btn btn-link text-danger cart-remove" aria-label="Retirer @item.Name du panier" @onclick="() => ShoppingCart.Remove(item.ProductId)">
+                            <i class="bi bi-trash" aria-hidden="true"></i>
+                        </button>
+                    </article>
+                }
+                <button type="button" class="btn btn-link text-secondary px-0" @onclick="ShoppingCart.Clear">Vider le panier</button>
+            </div>
+
+            <aside class="cart-summary">
+                <h2>Récapitulatif</h2>
+                <div class="cart-summary-line"><span>Articles</span><span>@ShoppingCart.ItemCount</span></div>
+                <div class="cart-summary-total"><span>Total</span><strong>@ShoppingCart.Total.ToString("C")</strong></div>
+                <p class="cart-note">Le paiement n'est pas disponible pour le moment.</p>
+                <a class="btn btn-success w-100" href="/">Continuer mes achats</a>
+            </aside>
+        </div>
+    }
+</div>
+
+@code {
+    protected override void OnInitialized()
+    {
+        ShoppingCart.Changed += OnCartChanged;
+    }
+
+    private void OnCartChanged() => _ = InvokeAsync(StateHasChanged);
+
+    public void Dispose()
+    {
+        ShoppingCart.Changed -= OnCartChanged;
+    }
+}

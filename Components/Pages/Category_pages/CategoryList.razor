@@ -1,0 +1,82 @@
+﻿@page "/category"
+@inject ICategoryRepository _categoryRepository
+
+<PageTitle>Category list</PageTitle>
+
+@if (IsProcessing)
+{
+    <div class="position-absolute w-75 h-75 d-flex flex-column justify-content-center align-items-center bg-white">
+        <img src="/images/loading.gif" alt="Loading..." />
+    </div>
+}
+else
+{
+    <div class="card shadow border-0 mt-4">
+        <div class="card-header bg-black bg-gradient m-lg-0 py-3">
+            <div class="row">
+                <div class="col-12 text-center">
+                    <h2 class="card-title text-white py-2">Category List</h2>
+                </div>
+            </div>
+        </div>
+        <div class="card-body p-4">
+            <div class="row pb-3">
+                <div class="col-12 text-end">
+                    <AuthorizeView Roles="@ApplicationRoles.Admin">
+                        <Authorized>
+                            <a href="category/create" class="btn btn-secondary" style="width:250px;"><i class="bi bi-bag-plus"></i>Add new category</a>
+                        </Authorized>
+                    </AuthorizeView>
+                </div>
+            </div>
+            @if (Categories.Any())
+            {
+                <table class="table table-bordered table-striped">
+                    <thead>
+                        <tr>
+                            <th>Category Name</th>
+                            <th>Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var category in Categories)
+                        {
+                            <tr>
+                                <td>@category.Name</td>
+                                <td>
+                                    <a href="/category/details/@category.Id" class="btn btn-sm btn-info">Details</a>
+                                    <AuthorizeView Roles="@ApplicationRoles.Admin">
+                                        <Authorized>
+                                            <a href="/category/update/@category.Id" class="btn btn-sm btn-primary">Edit</a>
+                                            <a href="/category/delete/@category.Id" class="btn btn-sm btn-danger">Delete</a>
+                                        </Authorized>
+                                    </AuthorizeView>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            }
+            else
+            {
+                <p>No categories found.</p>
+            }
+        </div>
+    </div>
+}
+
+@code {
+    private bool IsProcessing { get; set; } = true;
+    private IEnumerable<Category> Categories { get; set; } = new List<Category>();
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadCategoriesAsync();
+        IsProcessing = false;
+    }
+
+    private async Task LoadCategoriesAsync()
+    {
+        Categories = await _categoryRepository.GetAllCategoriesAsync();
+    }
+}

@@ -16,4 +16,9 @@
     <PackageReference Include="Microsoft.EntityFrameworkCore.Tools" Version="10.0.15" />
   </ItemGroup>
 
+  <ItemGroup>
+    <Folder Include="Data\ViewModels\" />
+    <Folder Include="wwwroot\images\Product\" />
+  </ItemGroup>
+
 </Project>
