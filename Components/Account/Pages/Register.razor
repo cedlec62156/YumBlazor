@@ -85,6 +85,17 @@
             return;
         }
 
+        var roleResult = await UserManager.AddToRoleAsync(user, ApplicationRoles.User);
+        if (!roleResult.Succeeded)
+        {
+            Logger.LogError("Unable to assign the default user role to newly registered account {Email}: {Errors}", Input.Email, string.Join(", ", roleResult.Errors.Select(error => error.Description)));
+            var deleteResult = await UserManager.DeleteAsync(user);
+            identityErrors = deleteResult.Succeeded
+                ? roleResult.Errors
+                : roleResult.Errors.Concat(deleteResult.Errors).ToArray();
+            return;
+        }
+
         Logger.LogInformation("User created a new account with password.");
 
         var userId = await UserManager.GetUserIdAsync(user);

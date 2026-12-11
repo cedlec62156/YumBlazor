@@ -1,0 +1,82 @@
+@page "/category/delete/{id:int}"
+@attribute [Authorize(Roles = ApplicationRoles.Admin)]
+@inject ICategoryRepository CategoryRepository
+@inject NavigationManager Navigation
+
+<PageTitle>Delete category</PageTitle>
+
+<h3>Delete category</h3>
+
+@if (IsProcessing)
+{
+    <div class="position-absolute w-75 h-75 d-flex flex-column justify-content-center align-items-center bg-white">
+        <img src="/images/loading.gif" alt="Loading..." />
+    </div>
+}
+else if (Category is null)
+{
+    <div class="alert alert-warning" role="alert">@(ErrorMessage ?? "The requested category was not found.")</div>
+    <a href="/category" class="btn btn-secondary">Back to categories</a>
+}
+else
+{
+    <div class="card shadow border-0 mt-4">
+        <div class="card-body">
+            <p>Are you sure you want to delete this category?</p>
+            <dl class="row mb-0">
+                <dt class="col-sm-3">Id</dt>
+                <dd class="col-sm-9">@Category.Id</dd>
+                <dt class="col-sm-3">Name</dt>
+                <dd class="col-sm-9">@Category.Name</dd>
+            </dl>
+            @if (ErrorMessage is not null)
+            {
+                <div class="alert alert-warning mt-3" role="alert">@ErrorMessage</div>
+            }
+        </div>
+        <div class="card-footer">
+            <button type="button" class="btn btn-danger" @onclick="DeleteCategoryAsync">Delete</button>
+            <a href="/category" class="btn btn-secondary ms-2">Cancel</a>
+        </div>
+    </div>
+}
+
+@code {
+    [Parameter]
+    public int Id { get; set; }
+
+    private Category? Category { get; set; }
+    private bool IsProcessing { get; set; } = true;
+    private string? ErrorMessage { get; set; }
+
+    protected override async Task OnParametersSetAsync()
+    {
+        IsProcessing = true;
+        ErrorMessage = null;
+        Category = await CategoryRepository.GetCategoryAsync(Id);
+        IsProcessing = false;
+    }
+
+    private async Task DeleteCategoryAsync()
+    {
+        IsProcessing = true;
+        ErrorMessage = null;
+
+        try
+        {
+            var deleted = await CategoryRepository.DeleteAsync(Id);
+            if (deleted)
+            {
+                Navigation.NavigateTo("/category");
+                return;
+            }
+
+            ErrorMessage = "This category no longer exists.";
+            Category = null;
+        }
+        finally
+        {
+            IsProcessing = false;
+        }
+    }
+}

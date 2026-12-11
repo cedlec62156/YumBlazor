@@ -1,0 +1,95 @@
+﻿@page "/category/create"
+@page "/category/update/{id:int}"
+@attribute [Authorize(Roles = ApplicationRoles.Admin)]
+@using YumBlazor.Services.Extensions
+@inject ICategoryRepository CategoryRepository
+@inject NavigationManager Navigation
+@inject IJSRuntime _JSRuntime
+
+<PageTitle>@(Id == 0 ? "Create category" : "Update category")</PageTitle>
+
+<h3>@(Id == 0 ? "Create category" : "Update category")</h3>
+
+@if (IsProcessing)
+{
+    <div class="position-absolute w-75 h-75 d-flex flex-column justify-content-center align-items-center bg-white">
+        <img src="/images/loading.gif" alt="Loading..." />
+    </div>
+}
+else if (ErrorMessage is not null)
+{
+    <div class="alert alert-warning" role="alert">@ErrorMessage</div>
+    <a href="/category" class="btn btn-secondary">Back to categories</a>
+}
+else
+{
+    <EditForm Model="Category" OnValidSubmit="SaveCategoryAsync">
+        <DataAnnotationsValidator />
+        <div class="mb-3">
+            <label for="category-name" class="form-label">Category name</label>
+            <InputText id="category-name" class="form-control" @bind-Value="Category.Name" />
+            <ValidationMessage For="@(() => Category.Name)" />
+        </div>
+        <button type="submit" class="btn btn-primary">Save</button>
+        <a href="/category" class="btn btn-secondary ms-2">Cancel</a>
+    </EditForm>
+}
+
+@code {
+    [Parameter]
+    public int Id { get; set; }
+
+    private Category Category { get; set; } = new();
+    private bool IsProcessing { get; set; } = true;
+    private string? ErrorMessage { get; set; }
+
+    protected override async Task OnParametersSetAsync()
+    {
+        IsProcessing = true;
+        ErrorMessage = null;
+
+        if (Id == 0)
+        {
+            Category = new Category();
+        }
+        else
+        {
+            var category = await CategoryRepository.GetCategoryAsync(Id);
+            if (category is null)
+            {
+                ErrorMessage = "The requested category was not found.";
+            }
+            else
+            {
+                Category = category;
+            }
+        }
+
+        IsProcessing = false;
+    }
+
+    private async Task SaveCategoryAsync()
+    {
+        IsProcessing = true;
+
+        try
+        {
+            if (Id == 0)
+            {
+                await CategoryRepository.CreateAsync(Category);
+                await _JSRuntime.ToastrSuccess("Category created successfully.");
+            }
+            else
+            {
+                await CategoryRepository.UpdateAsync(Category);
+                await _JSRuntime.ToastrSuccess("Category updated successfully.");
+            }
+
+            Navigation.NavigateTo("/category");
+        }
+        finally
+        {
+            IsProcessing = false;
+        }
+    }
+}

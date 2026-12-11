@@ -1,0 +1,54 @@
+@page "/category/details/{id:int}"
+@inject ICategoryRepository CategoryRepository
+
+<PageTitle>Category details</PageTitle>
+
+<h3>Category details</h3>
+
+@if (IsProcessing)
+{
+    <div class="position-absolute w-75 h-75 d-flex flex-column justify-content-center align-items-center bg-white">
+        <img src="/images/loading.gif" alt="Loading..." />
+    </div>
+}
+else if (Category is null)
+{
+    <div class="alert alert-warning" role="alert">The requested category was not found.</div>
+    <a href="/category" class="btn btn-secondary">Back to categories</a>
+}
+else
+{
+    <div class="card shadow border-0 mt-4">
+        <div class="card-body">
+            <dl class="row mb-0">
+                <dt class="col-sm-3">Id</dt>
+                <dd class="col-sm-9">@Category.Id</dd>
+                <dt class="col-sm-3">Name</dt>
+                <dd class="col-sm-9">@Category.Name</dd>
+            </dl>
+        </div>
+        <div class="card-footer">
+            <AuthorizeView Roles="@ApplicationRoles.Admin">
+                <Authorized>
+                    <a href="/category/update/@Category.Id" class="btn btn-primary">Edit</a>
+                </Authorized>
+            </AuthorizeView>
+            <a href="/category" class="btn btn-secondary ms-2">Back to categories</a>
+        </div>
+    </div>
+}
+
+@code {
+    [Parameter]
+    public int Id { get; set; }
+
+    private Category? Category { get; set; }
+    private bool IsProcessing { get; set; } = true;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        IsProcessing = true;
+        Category = await CategoryRepository.GetCategoryAsync(Id);
+        IsProcessing = false;
+    }
+}

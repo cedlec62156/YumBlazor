@@ -1,0 +1,212 @@
+﻿@page "/product/create"
+@page "/product/update/{id:int}"
+@attribute [Authorize(Roles = ApplicationRoles.Admin)]
+@using YumBlazor.Services
+@using YumBlazor.Services.Extensions
+@inject IProductRepository ProductRepository
+@inject ICategoryRepository CategoryRepository
+@inject ProductImageStorage ProductImageStorage
+@inject ILogger<ProductUpsert> Logger
+@inject NavigationManager Navigation
+@inject IJSRuntime JSRuntime
+
+<PageTitle>@(Id == 0 ? "Create product" : "Update product")</PageTitle>
+
+<h3>@(Id == 0 ? "Create product" : "Update product")</h3>
+
+@if (IsProcessing)
+{
+    <div class="position-absolute w-75 h-75 d-flex flex-column justify-content-center align-items-center bg-white">
+        <img src="/images/loading.gif" alt="Loading..." />
+    </div>
+}
+else if (ErrorMessage is not null)
+{
+    <div class="alert alert-warning" role="alert">@ErrorMessage</div>
+    <a href="/product" class="btn btn-secondary">Back to products</a>
+}
+else
+{
+    <EditForm Model="Product" OnValidSubmit="SaveProductAsync">
+        <DataAnnotationsValidator />
+        <ValidationSummary />
+        <div class="mb-3">
+            <label for="product-name" class="form-label">Product name</label>
+            <InputText id="product-name" class="form-control" @bind-Value="Product.Name" />
+            <ValidationMessage For="@(() => Product.Name)" />
+        </div>
+        <div class="mb-3">
+            <label for="product-description" class="form-label">Description</label>
+            <InputTextArea id="product-description" class="form-control" @bind-Value="Product.Description" />
+        </div>
+        <div class="mb-3">
+            <label for="product-price" class="form-label">Price</label>
+            <InputNumber id="product-price" class="form-control" @bind-Value="Product.Price" />
+            <ValidationMessage For="@(() => Product.Price)" />
+        </div>
+        <div class="mb-3">
+            <label for="product-category" class="form-label">Category</label>
+            <InputSelect id="product-category" class="form-select" @bind-Value="Product.CategoryId">
+                <option value="0">Select a category</option>
+                @foreach (var category in Categories)
+                {
+                    <option value="@category.Id">@category.Name</option>
+                }
+            </InputSelect>
+            <ValidationMessage For="@(() => Product.CategoryId)" />
+        </div>
+       
+        <div class="mb-3">
+            <label for="product-special-tag" class="form-label">Special tag</label>
+            <InputText id="product-special-tag" class="form-control" @bind-Value="Product.SpecialTag" />
+        </div>
+        <div class="mb-3">
+            <label for="product-image-upload" class="form-label">@(string.IsNullOrWhiteSpace(Product.ImageUrl) ? "Product image" : "Replace product image")</label>
+            @if (!string.IsNullOrWhiteSpace(Product.ImageUrl))
+            {
+                <div class="mb-2"><img src="@Product.ImageUrl" alt="@Product.Name" style="max-height: 180px; max-width: 100%; object-fit: contain;" /></div>
+            }
+            <InputFile id="product-image-upload" OnChange="SelectImage" accept="image/png,image/jpeg,image/gif,image/webp" disabled="@IsProcessing" />
+            <div class="form-text">PNG, JPEG, GIF or WebP; maximum 5 MB. The image is replaced when you save.</div>
+            @if (SelectedImage is not null)
+            {
+                <div class="form-text">Selected: @SelectedImage.Name</div>
+            }
+            @if (UploadError is not null)
+            {
+                <div class="alert alert-danger mt-2" role="alert">@UploadError</div>
+            }
+        </div>
+        <button type="submit" class="btn btn-primary" disabled="@IsProcessing">Save</button>
+        <a href="/product" class="btn btn-secondary ms-2">Cancel</a>
+    </EditForm>
+}
+
+@code {
+    [Parameter]
+    public int Id { get; set; }
+
+    private Products Product { get; set; } = new();
+    private List<Category> Categories { get; set; } = [];
+    private bool IsProcessing { get; set; } = true;
+    private string? ErrorMessage { get; set; }
+    private string? UploadError { get; set; }
+    private IBrowserFile? SelectedImage { get; set; }
+
+    protected override async Task OnParametersSetAsync()
+    {
+        IsProcessing = true;
+        ErrorMessage = null;
+        UploadError = null;
+        SelectedImage = null;
+        Categories = (await CategoryRepository.GetAllCategoriesAsync()).ToList();
+
+        if (Categories.Count == 0)
+        {
+            ErrorMessage = "Create a category before adding products.";
+        }
+        else if (Id == 0)
+        {
+            Product = new Products { CategoryId = Categories[0].Id };
+        }
+        else
+        {
+            var product = await ProductRepository.GetProductAsync(Id);
+            if (product is null)
+            {
+                ErrorMessage = "The requested product was not found.";
+            }
+            else
+            {
+                Product = product;
+            }
+        }
+
+        IsProcessing = false;
+    }
+
+    private void SelectImage(InputFileChangeEventArgs args)
+    {
+        UploadError = null;
+        SelectedImage = args.File;
+
+        if (SelectedImage.Size > ProductImageStorage.MaxImageSize)
+        {
+            SelectedImage = null;
+            UploadError = "The image must not exceed 5 MB.";
+        }
+    }
+
+    private async Task SaveProductAsync()
+    {
+        IsProcessing = true;
+        ErrorMessage = null;
+        UploadError = null;
+        SavedProductImage? savedImage = null;
+        var originalImageUrl = Product.ImageUrl;
+
+        try
+        {
+            if (SelectedImage is not null)
+            {
+                savedImage = await ProductImageStorage.SaveAsync(SelectedImage);
+                Product.ImageUrl = savedImage.Url;
+            }
+
+            if (Id == 0)
+            {
+                await ProductRepository.CreateAsync(Product);
+                await JSRuntime.ToastrSuccess("Product created successfully.");
+            }
+            else
+            {
+                var updatedProduct = await ProductRepository.UpdateAsync(Product);
+                if (updatedProduct is null)
+                {
+                    Product.ImageUrl = originalImageUrl;
+                    ProductImageStorage.Delete(savedImage?.Path);
+                    ErrorMessage = "The product no longer exists.";
+                    return;
+                }
+
+                await JSRuntime.ToastrSuccess("Product updated successfully.");
+            }
+
+            if (savedImage is not null)
+            {
+                ProductImageStorage.DeleteManagedImage(originalImageUrl);
+            }
+
+            Navigation.NavigateTo("/product");
+        }
+        catch (InvalidProductImageException exception)
+        {
+            UploadError = exception.Message;
+        }
+        catch (IOException exception)
+        {
+            Logger.LogError(exception, "Unable to save image while saving product {ProductId}.", Id);
+            UploadError = "The image could not be saved. Please try again.";
+            ProductImageStorage.Delete(savedImage?.Path);
+            Product.ImageUrl = originalImageUrl;
+        }
+        catch (UnauthorizedAccessException exception)
+        {
+            Logger.LogError(exception, "Access denied while saving image for product {ProductId}.", Id);
+            UploadError = "The server is not allowed to save the image.";
+            ProductImageStorage.Delete(savedImage?.Path);
+            Product.ImageUrl = originalImageUrl;
+        }
+        catch (Microsoft.EntityFrameworkCore.DbUpdateException exception)
+        {
+            Logger.LogError(exception, "Unable to save product {ProductId}.", Id);
+            ErrorMessage = "The product could not be saved. Please try again.";
+            ProductImageStorage.Delete(savedImage?.Path);
+            Product.ImageUrl = originalImageUrl;
+        }
+        finally
+        {
+            IsProcessing = false;
+        }
+    }
+}

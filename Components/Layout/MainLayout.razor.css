@@ -1,6 +1,7 @@
 .page {
     position: relative;
     display: flex;
+    min-height: calc(100vh - 4.25rem);
     flex-direction: column;
 }
 
@@ -52,10 +53,11 @@ main {
     }
 
     .sidebar {
+        flex: 0 0 250px;
         width: 250px;
-        height: 100vh;
+        height: calc(100vh - 4.25rem);
         position: sticky;
-        top: 0;
+        top: 4.25rem;
     }
 
     .top-row {

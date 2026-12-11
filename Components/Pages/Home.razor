@@ -1,7 +1,122 @@
 ﻿@page "/"
+@inject IProductRepository ProductRepository
+@inject ICategoryRepository CategoryRepository
+@inject ShoppingCartService ShoppingCart
 
-<PageTitle>Home</PageTitle>
+<PageTitle>YumBlazor - Découvrez nos plats</PageTitle>
 
-<h1>Hello, world!</h1>
+@if (IsProcessing)
+{
+    <div class="home-loading" role="status">
+        <img src="/images/loading.gif" alt="Chargement des produits..." />
+    </div>
+}
+else
+{
+    <section class="home-hero" aria-label="Découvrir nos plats">
+        <div class="home-hero-content">
+            <p class="home-eyebrow">Une cuisine généreuse, faite pour vous</p>
+            <h1>De bons plats, de bons moments</h1>
+            <p class="home-intro">Parcourez notre menu et trouvez votre prochaine envie gourmande.</p>
+            <div class="home-search-panel">
+                <label class="visually-hidden" for="product-search">Rechercher un plat</label>
+                <div class="home-search-input">
+                    <i class="bi bi-search" aria-hidden="true"></i>
+                    <input id="product-search" class="form-control" type="search" placeholder="Rechercher un plat..." @bind="SearchTerm" @bind:event="oninput" />
+                </div>
+                <label class="visually-hidden" for="category-filter">Filtrer par catégorie</label>
+                <select id="category-filter" class="form-select" @bind="SelectedCategoryId">
+                    <option value="0">Toutes les catégories</option>
+                    @foreach (var category in Categories)
+                    {
+                        <option value="@category.Id">@category.Name</option>
+                    }
+                </select>
+            </div>
+        </div>
+    </section>
 
-Welcome to your new app.
+    <section class="home-menu" aria-labelledby="menu-heading">
+        <div class="home-menu-heading">
+            <div>
+                <p class="home-eyebrow text-success">À découvrir</p>
+                <h2 id="menu-heading">Notre menu</h2>
+            </div>
+            <span class="home-result-count">@FilteredProducts.Count() produit(s)</span>
+        </div>
+
+        @if (FilteredProducts.Any())
+        {
+            <div class="home-product-grid">
+                @foreach (var product in FilteredProducts)
+                {
+                    <article class="home-product-card">
+                        <a class="home-product-image-link" href="/product/details/@product.Id" aria-label="Voir @product.Name">
+                            <img class="home-product-image" src="@(string.IsNullOrWhiteSpace(product.ImageUrl) ? "/images/default.png" : product.ImageUrl)" alt="@product.Name" />
+                        </a>
+                        <div class="home-product-content">
+                            <span class="home-category">@(product.Category?.Name ?? "Au menu")</span>
+                            <h3><a href="/product/details/@product.Id">@product.Name</a></h3>
+                            <p>@GetDescription(product)</p>
+                            <div class="home-product-footer">
+                                <span class="home-price">@product.Price.ToString("C")</span>
+                                <button class="btn btn-sm btn-success" type="button" @onclick="() => AddToCart(product)">
+                                    <i class="bi bi-basket-plus" aria-hidden="true"></i> Ajouter
+                                </button>
+                            </div>
+                            <a class="home-details-link mt-2" href="/product/details/@product.Id" aria-label="Détails de @product.Name">
+                                Voir le plat <i class="bi bi-arrow-right" aria-hidden="true"></i>
+                            </a>
+                        </div>
+                    </article>
+                }
+            </div>
+        }
+        else
+        {
+            <div class="home-empty-state">
+                <i class="bi bi-search" aria-hidden="true"></i>
+                <h3>Aucun plat trouvé</h3>
+                <p>Essayez une autre recherche ou choisissez une autre catégorie.</p>
+                <button class="btn btn-outline-success" type="button" @onclick="ClearFilters">Effacer les filtres</button>
+            </div>
+        }
+    </section>
+}
+
+@code {
+    private List<Products> Products { get; set; } = [];
+    private List<Category> Categories { get; set; } = [];
+    private bool IsProcessing { get; set; } = true;
+    private string SearchTerm { get; set; } = string.Empty;
+    private int SelectedCategoryId { get; set; }
+
+    private IEnumerable<Products> FilteredProducts => Products.Where(product =>
+        (SelectedCategoryId == 0 || product.CategoryId == SelectedCategoryId)
+        && (string.IsNullOrWhiteSpace(SearchTerm)
+            || product.Name.Contains(SearchTerm.Trim(), StringComparison.OrdinalIgnoreCase)
+            || (product.Description?.Contains(SearchTerm.Trim(), StringComparison.OrdinalIgnoreCase) ?? false)
+            || (product.Category?.Name.Contains(SearchTerm.Trim(), StringComparison.OrdinalIgnoreCase) ?? false)));
+
+    protected override async Task OnInitializedAsync()
+    {
+        Products = (await ProductRepository.GetAllProductsAsync()).ToList();
+        Categories = (await CategoryRepository.GetAllCategoriesAsync())
+            .OrderBy(category => category.Name)
+            .ToList();
+        IsProcessing = false;
+    }
+
+    private static string GetDescription(Products product) =>
+        string.IsNullOrWhiteSpace(product.Description)
+            ? $"Un délicieux choix de notre catégorie {product.Category?.Name ?? "du menu"}, préparé avec soin pour un moment gourmand."
+            : product.Description;
+
+    private void AddToCart(Products product) => ShoppingCart.Add(product);
+
+    private void ClearFilters()
+    {
+        SearchTerm = string.Empty;
+        SelectedCategoryId = 0;
+    }
+}

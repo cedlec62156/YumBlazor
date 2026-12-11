@@ -1,0 +1,83 @@
+﻿@page "/product"
+@inject IProductRepository ProductRepository
+
+<PageTitle>Product list</PageTitle>
+
+@if (IsProcessing)
+{
+    <div class="position-absolute w-75 h-75 d-flex flex-column justify-content-center align-items-center bg-white">
+        <img src="/images/loading.gif" alt="Loading..." />
+    </div>
+}
+else
+{
+    <div class="card shadow border-0 mt-4">
+        <div class="card-header bg-black bg-gradient m-lg-0 py-3">
+            <div class="row">
+                <div class="col-12 text-center">
+                    <h2 class="card-title text-white py-2">Product List</h2>
+                </div>
+            </div>
+        </div>
+        <div class="card-body p-4">
+            <div class="row pb-3">
+                <div class="col-12 text-end">
+                    <AuthorizeView Roles="@ApplicationRoles.Admin">
+                        <Authorized>
+                            <a href="/product/create" class="btn btn-secondary"><i class="bi bi-bag-plus"></i> Add new product</a>
+                        </Authorized>
+                    </AuthorizeView>
+                </div>
+            </div>
+            @if (Products.Any())
+            {
+                <table class="table table-bordered table-striped">
+                    <thead>
+                        <tr>
+                            <th>Name</th>
+                            <th>Category</th>
+                            <th>Price</th>
+                            <th>Special tag</th>
+                            <th>Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var product in Products)
+                        {
+                            <tr>
+                                <td>@product.Name</td>
+                                <td>@product.Category?.Name</td>
+                                <td>@product.Price.ToString("C")</td>
+                                <td>@product.SpecialTag</td>
+                                <td>
+                                    <a href="/product/details/@product.Id" class="btn btn-sm btn-info">Details</a>
+                                    <AuthorizeView Roles="@ApplicationRoles.Admin">
+                                        <Authorized>
+                                            <a href="/product/update/@product.Id" class="btn btn-sm btn-primary">Edit</a>
+                                            <a href="/product/delete/@product.Id" class="btn btn-sm btn-danger">Delete</a>
+                                        </Authorized>
+                                    </AuthorizeView>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            }
+            else
+            {
+                <p>No products found.</p>
+            }
+        </div>
+    </div>
+}
+
+@code {
+    private bool IsProcessing { get; set; } = true;
+    private IEnumerable<Products> Products { get; set; } = [];
+
+    protected override async Task OnInitializedAsync()
+    {
+        Products = await ProductRepository.GetAllProductsAsync();
+        IsProcessing = false;
+    }
+}

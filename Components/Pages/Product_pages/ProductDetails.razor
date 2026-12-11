@@ -1,0 +1,160 @@
+@page "/product/details/{id:int}"
+@using YumBlazor.Services
+@inject IProductRepository ProductRepository
+@inject ProductImageStorage ProductImageStorage
+@inject ShoppingCartService ShoppingCart
+@inject AuthenticationStateProvider AuthenticationStateProvider
+@inject ILogger<ProductDetails> Logger
+
+<PageTitle>Product details</PageTitle>
+
+<h3>Product details</h3>
+
+@if (IsProcessing)
+{
+    <div class="position-absolute w-75 h-75 d-flex flex-column justify-content-center align-items-center bg-white">
+        <img src="/images/loading.gif" alt="Loading..." />
+    </div>
+}
+else if (Product is null)
+{
+    <div class="alert alert-warning" role="alert">The requested product was not found.</div>
+    <a href="/product" class="btn btn-secondary">Back to products</a>
+}
+else
+{
+    <div class="card shadow border-0 mt-4">
+        @if (!string.IsNullOrWhiteSpace(Product.ImageUrl))
+        {
+            <img src="@Product.ImageUrl" class="card-img-top" alt="@Product.Name" style="max-height: 320px; object-fit: contain;" />
+        }
+        <div class="card-body">
+            <dl class="row mb-0">
+                <dt class="col-sm-3">Id</dt>
+                <dd class="col-sm-9">@Product.Id</dd>
+                <dt class="col-sm-3">Name</dt>
+                <dd class="col-sm-9">@Product.Name</dd>
+                <dt class="col-sm-3">Category</dt>
+                <dd class="col-sm-9">@Product.Category?.Name</dd>
+                <dt class="col-sm-3">Price</dt>
+                <dd class="col-sm-9">@Product.Price.ToString("C")</dd>
+                <dt class="col-sm-3">Description</dt>
+                <dd class="col-sm-9">@Product.Description</dd>
+                <dt class="col-sm-3">Special tag</dt>
+                <dd class="col-sm-9">@Product.SpecialTag</dd>
+            </dl>
+            <AuthorizeView Roles="@ApplicationRoles.Admin">
+                <Authorized>
+                    <div class="mt-3">
+                        <label for="product-image-upload" class="form-label">@(string.IsNullOrWhiteSpace(Product.ImageUrl) ? "Upload product image" : "Replace product image")</label>
+                        <InputFile id="product-image-upload" OnChange="UploadImageAsync" accept="image/png,image/jpeg,image/gif,image/webp" disabled="@IsUploading" />
+                        <div class="form-text">PNG, JPEG, GIF or WebP; maximum 5 MB.</div>
+                        @if (IsUploading)
+                        {
+                            <p class="mt-2" role="status">Uploading image...</p>
+                        }
+                        @if (UploadError is not null)
+                        {
+                            <div class="alert alert-danger mt-2" role="alert">@UploadError</div>
+                        }
+                    </div>
+                </Authorized>
+            </AuthorizeView>
+        </div>
+        <div class="card-footer">
+            <button type="button" class="btn btn-success" @onclick="() => ShoppingCart.Add(Product)">
+                <i class="bi bi-basket-plus" aria-hidden="true"></i> Ajouter au panier
+            </button>
+            <AuthorizeView Roles="@ApplicationRoles.Admin">
+                <Authorized>
+                    <a href="/product/update/@Product.Id" class="btn btn-primary ms-2">Edit</a>
+                </Authorized>
+            </AuthorizeView>
+            <a href="/product" class="btn btn-secondary ms-2">Back to products</a>
+        </div>
+    </div>
+}
+
+@code {
+    [Parameter]
+    public int Id { get; set; }
+
+    private Products? Product { get; set; }
+    private bool IsProcessing { get; set; } = true;
+    private bool IsUploading { get; set; }
+    private string? UploadError { get; set; }
+
+    protected override async Task OnParametersSetAsync()
+    {
+        IsProcessing = true;
+        Product = await ProductRepository.GetProductAsync(Id);
+        IsProcessing = false;
+    }
+
+    private async Task UploadImageAsync(InputFileChangeEventArgs args)
+    {
+        if (Product is null || IsUploading)
+        {
+            return;
+        }
+
+        var authenticationState = await AuthenticationStateProvider.GetAuthenticationStateAsync();
+        if (!authenticationState.User.IsInRole(ApplicationRoles.Admin))
+        {
+            Logger.LogWarning("Unauthorized image upload attempt for product {ProductId}.", Product.Id);
+            UploadError = "Only administrators can upload product images.";
+            return;
+        }
+
+        IsUploading = true;
+        UploadError = null;
+        var originalImageUrl = Product.ImageUrl;
+        SavedProductImage? savedImage = null;
+
+        try
+        {
+            savedImage = await ProductImageStorage.SaveAsync(args.File);
+            Product.ImageUrl = savedImage.Url;
+            var updatedProduct = await ProductRepository.UpdateAsync(Product);
+            if (updatedProduct is null)
+            {
+                Product.ImageUrl = originalImageUrl;
+                ProductImageStorage.Delete(savedImage.Path);
+                UploadError = "The product no longer exists, so its image was not saved.";
+                return;
+            }
+
+            Product = await ProductRepository.GetProductAsync(Id) ?? updatedProduct;
+            ProductImageStorage.DeleteManagedImage(originalImageUrl);
+        }
+        catch (InvalidProductImageException exception)
+        {
+            UploadError = exception.Message;
+        }
+        catch (IOException exception)
+        {
+            Product.ImageUrl = originalImageUrl;
+            Logger.LogError(exception, "Unable to save image for product {ProductId}.", Product.Id);
+            UploadError = "The image could not be saved. Please try again.";
+            ProductImageStorage.Delete(savedImage?.Path);
+        }
+        catch (UnauthorizedAccessException exception)
+        {
+            Product.ImageUrl = originalImageUrl;
+            Logger.LogError(exception, "Access denied while saving image for product {ProductId}.", Product.Id);
+            UploadError = "The server is not allowed to save the image.";
+            ProductImageStorage.Delete(savedImage?.Path);
+        }
+        catch (Microsoft.EntityFrameworkCore.DbUpdateException exception)
+        {
+            Product.ImageUrl = originalImageUrl;
+            Logger.LogError(exception, "Unable to update image URL for product {ProductId}.", Product.Id);
+            UploadError = "The image was uploaded, but the product could not be updated.";
+            ProductImageStorage.Delete(savedImage?.Path);
+        }
+        finally
+        {
+            IsUploading = false;
+        }
+    }
+}

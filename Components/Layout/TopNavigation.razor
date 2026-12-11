@@ -1,0 +1,76 @@
+@implements IDisposable
+@inject NavigationManager NavigationManager
+@inject ShoppingCartService ShoppingCart
+
+<header class="site-navbar">
+    <a class="site-brand" href="/">
+        <img src="/images/Logo.png" alt="" />
+        <span>YumBlazor</span>
+    </a>
+
+    <nav class="site-links" aria-label="Navigation principale">
+        <NavLink href="/" Match="NavLinkMatch.All">Accueil</NavLink>
+        <NavLink href="/category">Catégories</NavLink>
+        <NavLink href="/product">Produits</NavLink>
+    </nav>
+
+    <div class="site-actions">
+        <NavLink class="cart-link" href="/cart" aria-label="Panier">
+            <i class="bi bi-basket3" aria-hidden="true"></i>
+            <span>Panier</span>
+            @if (ShoppingCart.ItemCount > 0)
+            {
+                <span class="cart-badge">@ShoppingCart.ItemCount</span>
+            }
+        </NavLink>
+
+        <AuthorizeView>
+            <Authorized>
+                <NavLink class="account-link" href="/Account/Manage" title="Mon compte">
+                    <i class="bi bi-person-circle" aria-hidden="true"></i>
+                    <span>@context.User.Identity?.Name</span>
+                </NavLink>
+                <form class="logout-form" action="Account/Logout" method="post">
+                    <AntiforgeryToken />
+                    <input type="hidden" name="ReturnUrl" value="@currentUrl" />
+                    <button class="account-button" type="submit">
+                        <i class="bi bi-box-arrow-right" aria-hidden="true"></i>
+                        <span>Déconnexion</span>
+                    </button>
+                </form>
+            </Authorized>
+            <NotAuthorized>
+                <NavLink class="account-link" href="/Account/Login">
+                    <i class="bi bi-person" aria-hidden="true"></i>
+                    <span>Connexion</span>
+                </NavLink>
+                <NavLink class="register-link" href="/Account/Register">Créer un compte</NavLink>
+            </NotAuthorized>
+        </AuthorizeView>
+    </div>
+</header>
+
+@code {
+    private string? currentUrl;
+
+    protected override void OnInitialized()
+    {
+        currentUrl = NavigationManager.ToBaseRelativePath(NavigationManager.Uri);
+        NavigationManager.LocationChanged += OnLocationChanged;
+        ShoppingCart.Changed += OnCartChanged;
+    }
+
+    private void OnLocationChanged(object? sender, LocationChangedEventArgs e)
+    {
+        currentUrl = NavigationManager.ToBaseRelativePath(e.Location);
+        StateHasChanged();
+    }
+
+    private void OnCartChanged() => _ = InvokeAsync(StateHasChanged);
+
+    public void Dispose()
+    {
+        NavigationManager.LocationChanged -= OnLocationChanged;
+        ShoppingCart.Changed -= OnCartChanged;
+    }
+}
