@@ -4,8 +4,9 @@ using Microsoft.EntityFrameworkCore;
 using YumBlazor.Components;
 using YumBlazor.Components.Account;
 using YumBlazor.Data;
-using YumBlazor.Services;
 using YumBlazor.Repository;
+using YumBlazor.Services;
+using YumBlazor.Data.ViewModels;
 using YumBlazor.Repository.IRepository;
 
 var builder = WebApplication.CreateBuilder(args);
