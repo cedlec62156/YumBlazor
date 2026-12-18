@@ -2,6 +2,7 @@
 @page "/category/update/{id:int}"
 @attribute [Authorize(Roles = ApplicationRoles.Admin)]
 @using YumBlazor.Services.Extensions
+@using YumBlazor.Data.ViewModels
 @inject ICategoryRepository CategoryRepository
 @inject NavigationManager Navigation
 @inject IJSRuntime _JSRuntime

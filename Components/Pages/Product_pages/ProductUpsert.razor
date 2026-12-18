@@ -1,6 +1,7 @@
 ﻿@page "/product/create"
 @page "/product/update/{id:int}"
 @attribute [Authorize(Roles = ApplicationRoles.Admin)]
+@using YumBlazor.Data.ViewModels
 @using YumBlazor.Services
 @using YumBlazor.Services.Extensions
 @inject IProductRepository ProductRepository
