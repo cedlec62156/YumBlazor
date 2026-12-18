@@ -1,4 +1,4 @@
-﻿using YumBlazor.Data;
+﻿using YumBlazor.Data.ViewModels;
 
 namespace YumBlazor.Repository.IRepository
 {
