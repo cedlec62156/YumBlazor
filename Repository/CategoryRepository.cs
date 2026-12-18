@@ -1,5 +1,6 @@
 ﻿using Microsoft.EntityFrameworkCore;
 using YumBlazor.Data;
+using YumBlazor.Data.ViewModels;
 using YumBlazor.Repository.IRepository;
 
 namespace YumBlazor.Repository
